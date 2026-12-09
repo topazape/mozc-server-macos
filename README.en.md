@@ -27,6 +27,54 @@ brew upgrade --cask topazape/tap/mozc-server-macos
 
 For manual installation, download the archive and `SHA256SUMS` from the same release. [GitHub Releases](https://github.com/topazape/mozc-server-macos/releases)
 
+## Start and stop with launchd
+
+Extract the release archive and run the one-time setup from the directory containing `org.mozc.inputmethod.Japanese.Converter.plist.in`. This server uses the same service name as OSS Mozc. Use a Mac without an existing Mozc installation. If you changed the app's install location, adjust the `Program` path below.
+
+Once the agent is registered, launchd starts the server when a frontend connects.
+
+```sh
+sh -e <<'SH'
+label=org.mozc.inputmethod.Japanese.Converter
+domain="gui/$(id -u)"
+plist="$HOME/Library/LaunchAgents/$label.plist"
+program="/Applications/MozcConverter.app/Contents/MacOS/MozcConverter"
+
+if launchctl print "$domain/$label" >/dev/null 2>&1 ||
+   [ -e "/Library/LaunchAgents/$label.plist" ] ||
+   [ -e "$plist" ] || [ -L "$plist" ]; then
+  printf '%s\n' "A Mozc LaunchAgent already exists." >&2
+  exit 1
+fi
+
+test -x "$program"
+mkdir -p "$HOME/Library/LaunchAgents"
+cp "$label.plist.in" "$plist"
+plutil -replace Program -string "$program" "$plist"
+launchctl bootstrap "$domain" "$plist"
+SH
+```
+
+To stop the server, unload the job. The plist stays in place and loads again at the next login.
+
+```sh
+launchctl bootout "gui/$(id -u)/org.mozc.inputmethod.Japanese.Converter"
+```
+
+To resume in the same login session, register the saved plist again.
+
+```sh
+launchctl bootstrap "gui/$(id -u)" \
+  "$HOME/Library/LaunchAgents/org.mozc.inputmethod.Japanese.Converter.plist"
+```
+
+To uninstall, stop the job first, remove the plist created above, then uninstall the Cask. User data stays in place.
+
+```sh
+rm "$HOME/Library/LaunchAgents/org.mozc.inputmethod.Japanese.Converter.plist"
+brew uninstall --cask topazape/tap/mozc-server-macos
+```
+
 ## Build
 
 ### GitHub Actions
