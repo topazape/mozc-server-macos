@@ -1,18 +1,67 @@
-name: M0 macOS
+name: Mozc Server macOS
 
 on:
+  schedule:
+    - cron: '23 3 * * *'
   workflow_dispatch:
     inputs:
       upstream_sha:
-        description: Optional full Mozc upstream commit SHA
+        description: Full Mozc upstream commit SHA (optional)
         required: false
         type: string
+      publish:
+        description: Publish after verification if release publishing is enabled
+        default: false
+        type: boolean
 
 permissions:
   contents: read
 
+concurrency:
+  group: mozc-server-distribution
+  cancel-in-progress: false
+
 jobs:
+  resolve:
+    if: github.event_name == 'workflow_dispatch' || vars.MOZC_RELEASE_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.upstream.outputs.sha }}
+      tag: ${{ steps.upstream.outputs.tag }}
+      build: ${{ steps.upstream.outputs.build }}
+    steps:
+      - id: upstream
+        name: Resolve upstream SHA and check releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPSTREAM_SHA: ${{ inputs.upstream_sha }}
+          EVENT: ${{ github.event_name }}
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          sha="$UPSTREAM_SHA"
+          if [[ -z $sha ]]; then
+            sha=$(gh api repos/google/mozc/commits/master --jq .sha)
+          fi
+          [[ $sha =~ ^[0-9a-f]{40}$ ]]
+          tag="mozc-$sha"
+          {
+            echo "sha=$sha"
+            echo "tag=$tag"
+          } >> "$GITHUB_OUTPUT"
+          if [[ $EVENT == schedule || $PUBLISH == true ]]; then
+            published=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" \
+              --jq '.[] | select(.draft == false) | .tag_name')
+            if grep -Fxq "$tag" <<< "$published"; then
+              echo "$tag is already published." >> "$GITHUB_STEP_SUMMARY"
+              echo "build=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+          echo "build=true" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: resolve
+    if: needs.resolve.outputs.build == 'true'
     runs-on: macos-26
     timeout-minutes: 60
     steps:
@@ -22,29 +71,60 @@ jobs:
 
       - name: Build the standalone server and IPC client
         env:
-          UPSTREAM_SHA: ${{ inputs.upstream_sha }}
-        run: ./scripts/build.sh m0-output "$UPSTREAM_SHA"
+          UPSTREAM_SHA: ${{ needs.resolve.outputs.sha }}
+        run: ./scripts/build.sh build-output "$UPSTREAM_SHA"
 
-      - name: Inspect and archive the build
+      - name: Test LaunchAgent and Mach IPC
+        run: ./scripts/smoke.sh build-output
+
+      - name: Package tested server
         run: |
-          cat m0-output/upstream-sha.txt
-          executable=m0-output/MozcConverter.app/Contents/MacOS/MozcConverter
-          file "$executable"
-          otool -L "$executable"
-          tar -czf mozc-server-m0-arm64.tar.gz m0-output
+          mkdir -p release mozc-server-macos-arm64
+          ditto build-output/MozcConverter.app mozc-server-macos-arm64/MozcConverter.app
+          cp -R build-output/licenses mozc-server-macos-arm64/
+          cp build-output/build-info.txt build-output/upstream-sha.txt mozc-server-macos-arm64/
+          cp launchd/*.plist.in mozc-server-macos-arm64/
+          tar -czf release/mozc-server-macos-arm64.tar.gz mozc-server-macos-arm64
+          cp build-output/build-info.txt release/
+          tar -czf smoke-client.tar.gz -C build-output ipc_smoke
+          cd release
+          shasum -a 256 mozc-server-macos-arm64.tar.gz > SHA256SUMS
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: mozc-server-m0-arm64
-          path: mozc-server-m0-arm64.tar.gz
+          name: mozc-server-macos-arm64
+          path: release/
           if-no-files-found: error
 
-      - name: Test LaunchAgent and Mach IPC
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: mozc-ipc-smoke-arm64
+          path: smoke-client.tar.gz
+          if-no-files-found: error
+
+  publish:
+    needs: [resolve, build]
+    if: >-
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
+      vars.MOZC_RELEASE_ENABLED == 'true' &&
+      (github.event_name == 'schedule' || inputs.publish)
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: mozc-server-macos-arm64
+      - name: Publish verified assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.resolve.outputs.tag }}
+          UPSTREAM_SHA: ${{ needs.resolve.outputs.sha }}
         run: |
-          if launchctl print "gui/$(id -u)" >/dev/null 2>&1; then
-            ./scripts/smoke.sh m0-output
-            echo "LaunchAgent and kana-to-kanji IPC verification passed." >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "::warning::GUI launchd domain unavailable. LaunchAgent and IPC verification skipped."
-            echo "LaunchAgent and IPC verification skipped. Download the artifact and follow the README to test it in a macOS login session." >> "$GITHUB_STEP_SUMMARY"
-          fi
+          sha256sum --check SHA256SUMS
+          version=$(sed -n 's/^mozc_version=//p' build-info.txt)
+          test -n "$version"
+          gh release create "$TAG" mozc-server-macos-arm64.tar.gz SHA256SUMS build-info.txt \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Mozc Server $version (${UPSTREAM_SHA:0:12})" \
+            --notes "Upstream Mozc commit: https://github.com/google/mozc/commit/$UPSTREAM_SHA"

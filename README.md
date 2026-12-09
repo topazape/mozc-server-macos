@@ -4,9 +4,24 @@ macOS arm64 向けに、Mozc の変換サーバーを単体でビルド・配布
 
 ## GitHub Actions でビルド
 
-Actions の **M0 macOS** から **Run workflow** を実行します。SHA の入力欄を空欄にするとスクリプトの既定 SHA を使います。成果物 `mozc-server-m0-arm64` をダウンロード・展開し、このリポジトリのルートから `tar -xzf mozc-server-m0-arm64.tar.gz` を実行すると `m0-output` が得られます。
+Actions の **Mozc Server macOS** から **Run workflow** を実行します。SHA 欄が空なら、その時点の upstream `master` を使います。サーバーのビルドと LaunchAgent・IPC 試験が通ると、以下の成果物を取得できます。
 
-ランナーで GUI ドメインを確認できた場合は、同じジョブで IPC テストまで実行します。GUI ドメインを使えない場合は、ジョブのサマリーに出る案内に沿って、クリーンな macOS ユーザーのログインセッションで「独立起動と変換の検証」を実行します。この試験に Xcode や Bazelisk は不要です。
+- `mozc-server-macos-arm64` にサーバーの tar.gz、`SHA256SUMS`、`build-info.txt` が入ります。アーカイブには LaunchAgent テンプレート、Mozc と辞書のライセンス、Bazel が取得した依存物の通知も同梱します。
+- `mozc-ipc-smoke-arm64` に再試験用の `smoke-client.tar.gz` が入ります。
+
+両方の成果物を同じディレクトリに展開してから、次のコマンドでチェックサムを検証し、試験用クライアントをサーバーと同じディレクトリに展開します。
+
+```sh
+shasum -a 256 -c SHA256SUMS
+tar -xzf mozc-server-macos-arm64.tar.gz
+tar -xzf smoke-client.tar.gz -C mozc-server-macos-arm64
+```
+
+このリポジトリの `scripts/smoke.sh` に展開先のパスを渡すと、クリーンな macOS のログインセッションで再試験できます。起動・IPC 試験に Xcode や Bazelisk は不要です。
+
+## GitHub Releases への公開
+
+初期状態では手動検証のみが有効です。初回の配布物で同梱ライセンスとダウンロード後の起動を確認し、署名・公証の方式を決めてから、リポジトリ変数 `MOZC_RELEASE_ENABLED` を `true` に設定します。設定後は日次で upstream を確認し、IPC 試験に合格した SHA のみ `mozc-<完全 SHA>` タグで公開します。手動公開には `publish` の指定も必要です。公開済みの SHA は定期実行・手動公開でスキップされ、公開なしの手動ビルドで再検証できます。
 
 ## ローカルでビルド
 
@@ -18,7 +33,7 @@ Apple Silicon の macOS、フル版 Xcode、Bazelisk、Git、upstream の依存�
 
 既定 SHA は [`2b9916deb8204f121a91e6ddad7bf88f0567d706`](https://github.com/google/mozc/commit/2b9916deb8204f121a91e6ddad7bf88f0567d706) です。第 2 引数で別の完全 SHA を指定できます。出力先は存在しないディレクトリを指定してください。
 
-スクリプトは一時チェックアウトの `src` で Bazelisk を起動し、upstream のサーバーターゲットをビルドします。別ターゲットとして同じ SHA の IPC 実装を使う検証クライアントもビルドします。このテストのビルドに限り、内部 IPC ライブラリを参照できるよう Bazel の可視性チェックを無効にします。出力は `MozcConverter.app`、`ipc_smoke`、`upstream-sha.txt` です。
+スクリプトは一時チェックアウトの `src` で Bazelisk を起動し、upstream のサーバーターゲットをビルドします。別ターゲットとして同じ SHA の IPC 実装を使う検証クライアントもビルドします。このテストのビルドに限り、内部 IPC ライブラリを参照できるよう Bazel の可視性チェックを無効にします。出力には `MozcConverter.app`、`ipc_smoke`、`upstream-sha.txt`、`build-info.txt` とライセンスが含まれます。
 
 ## 独立起動と変換の検証
 
@@ -32,5 +47,4 @@ Mozc のシステムインストールがなく、Mozc のプロファイルが�
 
 ## 検証状況
 
-- 開発機に以前インストールされていた OSS Mozc の arm64 バイナリに対する `otool -L` では macOS 標準ライブラリへのリンクのみを確認しました。
-- 開発機で有効なのは Command Line Tools で、Bazelisk も見つかりません。固定 SHA のビルドと IPC 変換の結果は Actions で確認します。
+[M0 の Actions 実行](https://github.com/topazape/mozc-server-macos/actions/runs/48228304604) で、arm64 の単体ビルド、LaunchAgent での起動、Mach IPC でのかな漢字変換、ジョブ解除を確認済みです。

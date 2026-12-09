@@ -26,7 +26,7 @@ if ! command -v bazelisk >/dev/null; then
   exit 1
 fi
 
-work=$(mktemp -d "${TMPDIR:-/tmp}/mozc-server-m0.XXXXXXXX")
+work=$(mktemp -d "${TMPDIR:-/tmp}/mozc-server-build.XXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT
 git init -q "$work/upstream"
 git -C "$work/upstream" fetch --depth=1 https://github.com/google/mozc.git "$sha"
@@ -35,6 +35,7 @@ test "$(git -C "$work/upstream" rev-parse HEAD)" = "$sha"
 cd "$work/upstream/src"
 
 bazel=(bazelisk --batch "--output_user_root=$work/bazel")
+output_base=$("${bazel[@]}" info output_base)
 flags=(--macos_cpus=arm64 --config=release_build)
 "${bazel[@]}" build "${flags[@]}" //server:mozc_server_macos
 
@@ -56,3 +57,28 @@ mkdir "$output"
 ditto "$app" "$output/MozcConverter.app"
 cp bazel-bin/m0_ipc_smoke/ipc_smoke "$output/ipc_smoke"
 printf '%s\n' "$sha" > "$output/upstream-sha.txt"
+
+# Keep the source notices and the notices from dependencies fetched by Bazel.
+licenses="$output/licenses"
+mkdir "$licenses"
+cp ../LICENSE "$licenses/Mozc.txt"
+cp "$project/LICENSE" "$licenses/mozc-server-macos.txt"
+cp data/dictionary_oss/README.txt "$licenses/Mozc-dictionary.txt"
+for repo in "$output_base"/external/*; do
+  for notice in "$repo"/LICENSE* "$repo"/LICENCE* "$repo"/NOTICE* "$repo"/COPYING* "$repo"/COPYRIGHT*; do
+    [[ -f $notice ]] || continue
+    destination="$licenses/$(basename "$repo")"
+    mkdir -p "$destination"
+    cp "$notice" "$destination/"
+  done
+done
+version=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
+test -n "$version"
+{
+  printf 'upstream_sha=%s\n' "$sha"
+  printf 'mozc_version=%s\n' "$version"
+  printf 'architecture=arm64\n'
+  sw_vers
+  xcodebuild -version
+  "${bazel[@]}" --version
+} > "$output/build-info.txt"
