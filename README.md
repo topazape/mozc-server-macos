@@ -29,50 +29,41 @@ brew upgrade --cask topazape/tap/mozc-server-macos
 
 ## LaunchAgent で起動・停止
 
-配布アーカイブを展開し、`org.mozc.inputmethod.Japanese.Converter.plist.in` のあるディレクトリで初回登録を行います。既存の OSS Mozc と同じサービス名を使うため、既存の Mozc がある環境では登録しないでください。アプリの配置先を変更した場合は、`Program` に指定するパスを変更してください。
+Homebrew はインストール時に、アプリの配置先に合わせた plist を `~/Library/LaunchAgents` に配置します。同じサービス名を使う既存の OSS Mozc がある場合は、登録前に競合を解消してください。
 
-登録後は、フロントエンドからの接続時に launchd がサーバーを起動します。
+隔離属性を解除したあと、今のログインセッションで使うには次を実行します。サーバーはフロントエンドからの接続時に起動します。
 
 ```sh
-sh -e <<'SH'
-label=org.mozc.inputmethod.Japanese.Converter
-domain="gui/$(id -u)"
-plist="$HOME/Library/LaunchAgents/$label.plist"
-program="/Applications/MozcConverter.app/Contents/MacOS/MozcConverter"
-
-if launchctl print "$domain/$label" >/dev/null 2>&1 ||
-   [ -e "/Library/LaunchAgents/$label.plist" ] ||
-   [ -e "$plist" ] || [ -L "$plist" ]; then
-  printf '%s\n' "A Mozc LaunchAgent already exists." >&2
-  exit 1
-fi
-
-test -x "$program"
-mkdir -p "$HOME/Library/LaunchAgents"
-cp "$label.plist.in" "$plist"
-plutil -replace Program -string "$program" "$plist"
-launchctl bootstrap "$domain" "$plist"
-SH
+launchctl bootstrap "gui/$(id -u)" \
+  "$HOME/Library/LaunchAgents/com.github.topazape.mozc-server-macos.plist"
 ```
 
-停止するにはジョブを解除します。plist は次回ログイン時も読み込まれます。
+停止するには次を実行します。同じセッションで再開するには、上の `bootstrap` を再実行してください。plist が残っていれば次回ログイン時に読み込まれます。
 
 ```sh
 launchctl bootout "gui/$(id -u)/org.mozc.inputmethod.Japanese.Converter"
 ```
 
-同じログインセッションで再開するには、保存した plist を再登録します。
+アンインストール前にジョブを停止してください。Cask を削除すると、Homebrew がアプリと Cask の plist を取り除きます。ユーザーデータは残ります。
 
 ```sh
-launchctl bootstrap "gui/$(id -u)" \
-  "$HOME/Library/LaunchAgents/org.mozc.inputmethod.Japanese.Converter.plist"
+brew uninstall --cask topazape/tap/mozc-server-macos
 ```
 
-アンインストールするには、先にジョブを停止し、この手順で作成した plist を削除してから Cask を削除します。ユーザーデータは残ります。
+旧 Cask でインストール済みの場合は、ジョブを停止し、自分で登録した旧 plist があれば解除・削除してから `brew reinstall --cask topazape/tap/mozc-server-macos` を実行してください。
+
+### アーカイブからインストールした場合
+
+展開先で、plist がまだないことを確認してから次を実行します。アプリの配置先に合わせて `Program` のパスを変更してください。その後、上の `bootstrap` で登録します。削除時はジョブを停止し、この手順で作成した plist とアプリを取り除きます。
 
 ```sh
-rm "$HOME/Library/LaunchAgents/org.mozc.inputmethod.Japanese.Converter.plist"
-brew uninstall --cask topazape/tap/mozc-server-macos
+sh -e <<'SH'
+agent="$HOME/Library/LaunchAgents/com.github.topazape.mozc-server-macos.plist"
+test ! -e "$agent" && test ! -L "$agent" || exit 1
+mkdir -p "$HOME/Library/LaunchAgents"
+cp org.mozc.inputmethod.Japanese.Converter.plist.in "$agent"
+plutil -replace Program -string "/Applications/MozcConverter.app/Contents/MacOS/MozcConverter" "$agent"
+SH
 ```
 
 ## ビルド
