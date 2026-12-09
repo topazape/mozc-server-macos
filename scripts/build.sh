@@ -80,5 +80,5 @@ test -n "$version"
   printf 'architecture=arm64\n'
   sw_vers
   xcodebuild -version
-  "${bazel[@]}" --version
+  "${bazel[@]}" version
 } > "$output/build-info.txt"
