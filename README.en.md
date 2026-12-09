@@ -13,33 +13,33 @@ The app is ad hoc signed. After installing or upgrading, remove the quarantine a
 ```sh
 brew tap topazape/tap
 brew trust --formula topazape/tap/mozc-server-macos
-brew install --formula topazape/tap/mozc-server-macos
-xattr -dr com.apple.quarantine "$(brew --prefix topazape/tap/mozc-server-macos)/MozcConverter.app"
-brew services start topazape/tap/mozc-server-macos
+brew install mozc-server-macos
+xattr -dr com.apple.quarantine "$(brew --prefix mozc-server-macos)/MozcConverter.app"
+brew services start mozc-server-macos
 ```
 
 ### Check status and stop
 
 ```sh
-brew services info topazape/tap/mozc-server-macos
-brew services stop topazape/tap/mozc-server-macos
+brew services info mozc-server-macos
+brew services stop mozc-server-macos
 ```
 
 ### Upgrade
 
 ```sh
-brew services stop topazape/tap/mozc-server-macos
+brew services stop mozc-server-macos
 brew update
-brew upgrade --formula topazape/tap/mozc-server-macos
-xattr -dr com.apple.quarantine "$(brew --prefix topazape/tap/mozc-server-macos)/MozcConverter.app"
-brew services start topazape/tap/mozc-server-macos
+brew upgrade mozc-server-macos
+xattr -dr com.apple.quarantine "$(brew --prefix mozc-server-macos)/MozcConverter.app"
+brew services start mozc-server-macos
 ```
 
 ### Uninstall
 
 ```sh
-brew services stop topazape/tap/mozc-server-macos
-brew uninstall --formula topazape/tap/mozc-server-macos
+brew services stop mozc-server-macos
+brew uninstall mozc-server-macos
 ```
 
 Your dictionary and learning data stay on disk.

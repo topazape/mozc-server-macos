@@ -13,33 +13,33 @@ Formula でインストールし、`brew services` で起動・停止します�
 ```sh
 brew tap topazape/tap
 brew trust --formula topazape/tap/mozc-server-macos
-brew install --formula topazape/tap/mozc-server-macos
-xattr -dr com.apple.quarantine "$(brew --prefix topazape/tap/mozc-server-macos)/MozcConverter.app"
-brew services start topazape/tap/mozc-server-macos
+brew install mozc-server-macos
+xattr -dr com.apple.quarantine "$(brew --prefix mozc-server-macos)/MozcConverter.app"
+brew services start mozc-server-macos
 ```
 
 ### 状態の確認と停止
 
 ```sh
-brew services info topazape/tap/mozc-server-macos
-brew services stop topazape/tap/mozc-server-macos
+brew services info mozc-server-macos
+brew services stop mozc-server-macos
 ```
 
 ### 更新
 
 ```sh
-brew services stop topazape/tap/mozc-server-macos
+brew services stop mozc-server-macos
 brew update
-brew upgrade --formula topazape/tap/mozc-server-macos
-xattr -dr com.apple.quarantine "$(brew --prefix topazape/tap/mozc-server-macos)/MozcConverter.app"
-brew services start topazape/tap/mozc-server-macos
+brew upgrade mozc-server-macos
+xattr -dr com.apple.quarantine "$(brew --prefix mozc-server-macos)/MozcConverter.app"
+brew services start mozc-server-macos
 ```
 
 ### アンインストール
 
 ```sh
-brew services stop topazape/tap/mozc-server-macos
-brew uninstall --formula topazape/tap/mozc-server-macos
+brew services stop mozc-server-macos
+brew uninstall mozc-server-macos
 ```
 
 ユーザー辞書や学習データは残ります。
