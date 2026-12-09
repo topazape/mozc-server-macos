@@ -102,8 +102,33 @@ jobs:
           path: smoke-client.tar.gz
           if-no-files-found: error
 
+  verify:
+    needs: build
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: mozc-server-macos-arm64
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: mozc-ipc-smoke-arm64
+
+      - name: Verify the downloaded server package
+        run: |
+          shasum -a 256 -c SHA256SUMS
+          tar -xzf mozc-server-macos-arm64.tar.gz
+          output=mozc-server-macos-arm64
+          tar -xzf smoke-client.tar.gz -C "$output"
+          codesign --verify --strict "$output/MozcConverter.app"
+          ./scripts/smoke.sh "$output" "$output/org.mozc.inputmethod.Japanese.Converter.plist.in"
+
   publish:
-    needs: [resolve, build]
+    needs: [resolve, verify]
     if: >-
       github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
       vars.MOZC_RELEASE_ENABLED == 'true' &&

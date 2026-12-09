@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
-if [[ $# -ne 1 ]]; then
-  echo "Usage: $0 OUTPUT_DIRECTORY" >&2
+if [[ $# -lt 1 || $# -gt 2 ]]; then
+  echo "Usage: $0 OUTPUT_DIRECTORY [LAUNCH_AGENT_TEMPLATE]" >&2
   exit 2
 fi
 project="$(cd "$(dirname "$0")/.." && pwd -P)"
@@ -39,7 +39,7 @@ cleanup() {
 trap cleanup EXIT
 
 plist="$work/$label.plist"
-cp "$project/launchd/$label.plist.in" "$plist"
+cp "${2:-$project/launchd/$label.plist.in}" "$plist"
 plutil -replace Program -string "$executable" "$plist"
 plutil -lint "$plist"
 launchctl bootstrap "$domain" "$plist"
