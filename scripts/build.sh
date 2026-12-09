@@ -38,6 +38,13 @@ bazel=(bazelisk --batch "--output_user_root=$work/bazel")
 flags=(--macos_cpus=arm64 --config=release_build)
 "${bazel[@]}" build "${flags[@]}" //server:mozc_server_macos
 
+# Extract the archive before another target can change the bazel-bin symlink.
+ditto -x -k bazel-bin/server/mozc_server_macos.zip "$work/bundle"
+app="$work/bundle/MozcConverter.app"
+executable="$app/Contents/MacOS/MozcConverter"
+test -x "$executable"
+test "$(lipo -archs "$executable")" = arm64
+
 # Add the test as a new package without editing any tracked upstream files.
 mkdir m0_ipc_smoke
 cp "$project/tests/ipc_smoke.cc" m0_ipc_smoke/
@@ -45,11 +52,6 @@ cp "$project/tests/BUILD.bazel" m0_ipc_smoke/
 "${bazel[@]}" build "${flags[@]}" --check_visibility=false //m0_ipc_smoke:ipc_smoke
 git diff --exit-code HEAD --
 
-ditto -x -k bazel-bin/server/mozc_server_macos.zip "$work/bundle"
-app="$work/bundle/MozcConverter.app"
-executable="$app/Contents/MacOS/MozcConverter"
-test -x "$executable"
-test "$(lipo -archs "$executable")" = arm64
 mkdir "$output"
 ditto "$app" "$output/MozcConverter.app"
 cp bazel-bin/m0_ipc_smoke/ipc_smoke "$output/ipc_smoke"
