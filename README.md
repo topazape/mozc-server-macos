@@ -58,9 +58,3 @@ Apple Silicon Mac、フル版 Xcode、Bazelisk、Git、upstream の依存先へ�
 Actions の成果物を使う場合は、引数を展開先の `mozc-server-macos-arm64` に変更してください。
 
 `otool -L` でリンク先が macOS 標準のフレームワークとライブラリだけであることを確認します。Qt や IME 本体なしで IPC 接続時に launchd から起動し、`かんじ → 漢字` を候補として返せば合格です。ジョブ解除後は接続できないことも確認します。試験で作成したプロファイルは残ります。 [単体ビルドと IPC の検証結果](https://github.com/topazape/mozc-server-macos/actions/runs/48228304604)
-
-## 公開
-
-定期公開は初期状態では無効です。ライセンスとダウンロード後の起動を確認し、署名・公証の方式を決めてから、リポジトリ変数 `MOZC_RELEASE_ENABLED` を `true` にします。
-
-有効にすると日次で upstream を確認し、別の macOS ランナーで配布アーカイブを取得して再試験します。合格した成果物だけを `mozc-<完全 SHA>` タグで公開します。手動公開では `publish` も指定してください。公開済み SHA は定期実行と手動公開でスキップされます。手動ビルドで公開せずに再検証できます。
