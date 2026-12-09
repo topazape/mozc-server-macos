@@ -1,0 +1,12 @@
+load("//:build_defs.bzl", "mozc_cc_binary")
+
+mozc_cc_binary(
+    name = "ipc_smoke",
+    srcs = ["ipc_smoke.cc"],
+    deps = [
+        "//ipc",
+        "//protocol:candidate_window_cc_proto",
+        "//protocol:commands_cc_proto",
+        "@com_google_absl//absl/time",
+    ],
+)

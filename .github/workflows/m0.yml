@@ -1,0 +1,50 @@
+name: M0 macOS
+
+on:
+  workflow_dispatch:
+    inputs:
+      upstream_sha:
+        description: Optional full Mozc upstream commit SHA
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build the standalone server and IPC client
+        env:
+          UPSTREAM_SHA: ${{ inputs.upstream_sha }}
+        run: ./scripts/build.sh m0-output "$UPSTREAM_SHA"
+
+      - name: Inspect and archive the build
+        run: |
+          cat m0-output/upstream-sha.txt
+          executable=m0-output/MozcConverter.app/Contents/MacOS/MozcConverter
+          file "$executable"
+          otool -L "$executable"
+          tar -czf mozc-server-m0-arm64.tar.gz m0-output
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: mozc-server-m0-arm64
+          path: mozc-server-m0-arm64.tar.gz
+          if-no-files-found: error
+
+      - name: Test LaunchAgent and Mach IPC
+        run: |
+          if launchctl print "gui/$(id -u)" >/dev/null 2>&1; then
+            ./scripts/smoke.sh m0-output
+            echo "LaunchAgent and kana-to-kanji IPC verification passed." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::GUI launchd domain unavailable. LaunchAgent and IPC verification skipped."
+            echo "LaunchAgent and IPC verification skipped. Download the artifact and follow the README to test it in a macOS login session." >> "$GITHUB_STEP_SUMMARY"
+          fi
