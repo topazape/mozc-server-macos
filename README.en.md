@@ -11,9 +11,7 @@ Install the Formula and manage the server with `brew services`. OSS Mozc uses th
 The app is ad hoc signed. After installing or upgrading, remove the quarantine attribute manually before starting the service. Run `brew services` as your login user. Once registered, the server starts when a frontend connects.
 
 ```sh
-brew tap topazape/tap
-brew trust --formula topazape/tap/mozc-server-macos
-brew install mozc-server-macos
+brew install topazape/tap/mozc-server-macos
 xattr -dr com.apple.quarantine "$(brew --prefix mozc-server-macos)/MozcConverter.app"
 brew services start mozc-server-macos
 ```

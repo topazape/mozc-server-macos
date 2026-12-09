@@ -11,9 +11,7 @@ Formula でインストールし、`brew services` で起動・停止します�
 アプリはアドホック署名のみです。インストール時と更新時は起動前に隔離属性を手動で解除します。`brew services` はログインユーザーで実行してください。登録後は、フロントエンドが接続するとサーバーが起動します。
 
 ```sh
-brew tap topazape/tap
-brew trust --formula topazape/tap/mozc-server-macos
-brew install mozc-server-macos
+brew install topazape/tap/mozc-server-macos
 xattr -dr com.apple.quarantine "$(brew --prefix mozc-server-macos)/MozcConverter.app"
 brew services start mozc-server-macos
 ```
