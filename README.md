@@ -2,7 +2,7 @@
 
 Apple Silicon Mac（arm64）向けの Mozc 変換サーバーです。単体で起動し、フロントエンドとは Mach IPC で接続します。
 
-## Homebrew でインストール
+## インストールと更新
 
 ```sh
 brew tap topazape/tap
@@ -16,15 +16,24 @@ brew install --cask topazape/tap/mozc-server-macos
 xattr -dr com.apple.quarantine "/Applications/MozcConverter.app"
 ```
 
-アーカイブと SHA-256 は [GitHub Releases](https://github.com/topazape/mozc-server-macos/releases) でも取得できます。
+Homebrew の Cask は公開済みのリリースに追従します。Mozc Server を停止してから更新し、更新後も起動前に上記の手順で隔離属性を解除してください。
+
+```sh
+brew update
+brew upgrade --cask topazape/tap/mozc-server-macos
+```
+
+手動でインストールする場合は、各リリースのアーカイブと `SHA256SUMS` を使ってください。 [GitHub Releases](https://github.com/topazape/mozc-server-macos/releases)
 
 ## ビルド
 
 ### GitHub Actions
 
-Actions の「Mozc Server macOS」で「Run workflow」を実行します。SHA 欄が空なら upstream の `master` を使います。ビルドと LaunchAgent・IPC 試験に合格すると、次の成果物を取得できます。
+指定した upstream コミットをビルドするには、Actions の「Mozc Server macOS」で「Run workflow」を実行します。SHA 欄が空なら upstream の `master` を使います。
 
-- `mozc-server-macos-arm64` にサーバーのアーカイブ、`SHA256SUMS`、`build-info.txt` が入ります。アーカイブには LaunchAgent テンプレートと Mozc、辞書、Bazel が取得した依存物のライセンス情報を同梱しています。
+ビルドと LaunchAgent・IPC 試験に合格すると、次の成果物を取得できます。
+
+- `mozc-server-macos-arm64` にサーバーのアーカイブ、`SHA256SUMS`、`build-info.txt` が入ります。アーカイブには LaunchAgent テンプレートと、Mozc、辞書、Bazel が取得した依存物のライセンス情報を同梱しています。
 - `mozc-ipc-smoke-arm64` に検証クライアントの `smoke-client.tar.gz` が入ります。
 
 両方の成果物を同じディレクトリに展開し、以下を実行します。
@@ -37,13 +46,13 @@ tar -xzf smoke-client.tar.gz -C mozc-server-macos-arm64
 
 ### ローカルでビルド
 
-Apple Silicon Mac、フル版 Xcode、Bazelisk、Git、upstream の依存先への接続が必要です。Xcode と Python の要件はビルドする SHA のガイドを参照してください。 [upstream ビルドガイド](https://github.com/google/mozc/blob/2b9916deb8204f121a91e6ddad7bf88f0567d706/docs/build_mozc_in_osx.md)
+Apple Silicon Mac、フル版 Xcode、Bazelisk、Git、ネットワーク接続が必要です。Xcode と Python の要件は、対象コミットにあるガイドを参照してください。 [upstream ビルドガイド](https://github.com/google/mozc/blob/master/docs/build_mozc_in_osx.md)
 
 ```sh
 ./scripts/build.sh ./m0-output
 ```
 
-既定 SHA は [`2b9916deb8204f121a91e6ddad7bf88f0567d706`](https://github.com/google/mozc/commit/2b9916deb8204f121a91e6ddad7bf88f0567d706) です。第 2 引数で別の完全 SHA を指定できます。出力先には未作成のディレクトリを指定してください。
+出力先には未作成のディレクトリを指定してください。既定のコミットは [`scripts/build.sh`](scripts/build.sh) にあり、第 2 引数で別の完全 SHA を指定できます。
 
 一時チェックアウトの `src` で Bazelisk を実行し、`MozcConverter.app`、`ipc_smoke`、`upstream-sha.txt`、`build-info.txt`、ライセンスを出力します。同じ SHA の内部 IPC ライブラリを参照するため、クライアントのビルド時だけ Bazel の可視性チェックを無効にします。
 
