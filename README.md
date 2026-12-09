@@ -1,15 +1,33 @@
 # mozc-server-macos
 
-macOS arm64 向けに、Mozc の変換サーバーを単体でビルド・配布するプロジェクトです。M0 では独立配置と Mach IPC による変換を検証します。
+Apple Silicon Mac（arm64）向けの Mozc 変換サーバーです。単体で起動し、フロントエンドとは Mach IPC で接続します。
 
-## GitHub Actions でビルド
+## Homebrew でインストール
 
-Actions の **Mozc Server macOS** から **Run workflow** を実行します。SHA 欄が空なら、その時点の upstream `master` を使います。サーバーのビルドと LaunchAgent・IPC 試験が通ると、以下の成果物を取得できます。
+```sh
+brew tap topazape/tap
+brew trust --cask topazape/tap/mozc-server-macos
+brew install --cask topazape/tap/mozc-server-macos
+```
 
-- `mozc-server-macos-arm64` にサーバーの tar.gz、`SHA256SUMS`、`build-info.txt` が入ります。アーカイブには LaunchAgent テンプレート、Mozc と辞書のライセンス、Bazel が取得した依存物の通知も同梱します。
-- `mozc-ipc-smoke-arm64` に再試験用の `smoke-client.tar.gz` が入ります。
+配布するアプリはアドホック署名のみです。起動前に Cask の案内に従って隔離属性を解除してください。インストール先を変更した場合は実際のパスを指定します。
 
-両方の成果物を同じディレクトリに展開してから、次のコマンドでチェックサムを検証し、試験用クライアントをサーバーと同じディレクトリに展開します。
+```sh
+xattr -dr com.apple.quarantine "/Applications/MozcConverter.app"
+```
+
+アーカイブと SHA-256 は [GitHub Releases](https://github.com/topazape/mozc-server-macos/releases) でも取得できます。
+
+## ビルド
+
+### GitHub Actions
+
+Actions の「Mozc Server macOS」で「Run workflow」を実行します。SHA 欄が空なら upstream の `master` を使います。ビルドと LaunchAgent・IPC 試験に合格すると、次の成果物を取得できます。
+
+- `mozc-server-macos-arm64` にサーバーのアーカイブ、`SHA256SUMS`、`build-info.txt` が入ります。アーカイブには LaunchAgent テンプレートと Mozc、辞書、Bazel が取得した依存物のライセンス情報を同梱しています。
+- `mozc-ipc-smoke-arm64` に検証クライアントの `smoke-client.tar.gz` が入ります。
+
+両方の成果物を同じディレクトリに展開し、以下を実行します。
 
 ```sh
 shasum -a 256 -c SHA256SUMS
@@ -17,34 +35,32 @@ tar -xzf mozc-server-macos-arm64.tar.gz
 tar -xzf smoke-client.tar.gz -C mozc-server-macos-arm64
 ```
 
-このリポジトリの `scripts/smoke.sh` に展開先のパスを渡すと、クリーンな macOS のログインセッションで再試験できます。起動・IPC 試験に Xcode や Bazelisk は不要です。
+### ローカルでビルド
 
-## GitHub Releases への公開
-
-初期状態では手動検証のみが有効です。初回の配布物で同梱ライセンスとダウンロード後の起動を確認し、署名・公証の方式を決めてから、リポジトリ変数 `MOZC_RELEASE_ENABLED` を `true` に設定します。設定後は日次で upstream を確認し、別の macOS ランナーで配布アーカイブをダウンロードして再試験します。再試験に合格した SHA のみ `mozc-<完全 SHA>` タグで公開します。手動公開には `publish` の指定も必要です。公開済みの SHA は定期実行・手動公開でスキップされ、公開なしの手動ビルドで再検証できます。
-
-## ローカルでビルド
-
-Apple Silicon の macOS、フル版 Xcode、Bazelisk、Git、upstream の依存先へのネットワーク接続が必要です。必要な Xcode と Python のバージョンは、対象 SHA の [upstream ビルドガイド](https://github.com/google/mozc/blob/2b9916deb8204f121a91e6ddad7bf88f0567d706/docs/build_mozc_in_osx.md) を参照してください。
+Apple Silicon Mac、フル版 Xcode、Bazelisk、Git、upstream の依存先への接続が必要です。Xcode と Python の要件はビルドする SHA のガイドを参照してください。 [upstream ビルドガイド](https://github.com/google/mozc/blob/2b9916deb8204f121a91e6ddad7bf88f0567d706/docs/build_mozc_in_osx.md)
 
 ```sh
 ./scripts/build.sh ./m0-output
 ```
 
-既定 SHA は [`2b9916deb8204f121a91e6ddad7bf88f0567d706`](https://github.com/google/mozc/commit/2b9916deb8204f121a91e6ddad7bf88f0567d706) です。第 2 引数で別の完全 SHA を指定できます。出力先は存在しないディレクトリを指定してください。
+既定 SHA は [`2b9916deb8204f121a91e6ddad7bf88f0567d706`](https://github.com/google/mozc/commit/2b9916deb8204f121a91e6ddad7bf88f0567d706) です。第 2 引数で別の完全 SHA を指定できます。出力先には未作成のディレクトリを指定してください。
 
-スクリプトは一時チェックアウトの `src` で Bazelisk を起動し、upstream のサーバーターゲットをビルドします。別ターゲットとして同じ SHA の IPC 実装を使う検証クライアントもビルドします。このテストのビルドに限り、内部 IPC ライブラリを参照できるよう Bazel の可視性チェックを無効にします。出力には `MozcConverter.app`、`ipc_smoke`、`upstream-sha.txt`、`build-info.txt` とライセンスが含まれます。
+一時チェックアウトの `src` で Bazelisk を実行し、`MozcConverter.app`、`ipc_smoke`、`upstream-sha.txt`、`build-info.txt`、ライセンスを出力します。同じ SHA の内部 IPC ライブラリを参照するため、クライアントのビルド時だけ Bazel の可視性チェックを無効にします。
 
-## 独立起動と変換の検証
+## 起動・変換の検証
 
-Mozc のシステムインストールがなく、Mozc のプロファイルが存在しないユーザーで、arm64 macOS にログインし、このリポジトリ直下で実行します。upstream と同じ Mach サービス名とプロファイルを使うため、既存の Mozc がある環境での置き換えは行いません。
+試験では upstream と同じ Mach サービス名とプロファイルを使います。Mozc のシステムインストールがない arm64 Mac に、Mozc のプロファイルがないユーザーでログインし、リポジトリのルートから実行してください。Xcode と Bazelisk は不要です。
 
 ```sh
 ./scripts/smoke.sh ./m0-output
 ```
 
-合格条件は、arm64 の実行ファイルが Qt・外部 dylib・IME 本体なしで、接続時に launchd から起動し、`かんじ → 漢字` を候補として返すことです。`otool -L` では macOS 標準のフレームワークとライブラリへのリンクを確認します。ジョブ解除後に接続が失敗することも確認します。試験で作成された Mozc のユーザープロファイルはテスト環境に残ります。
+Actions の成果物を使う場合は、引数を展開先の `mozc-server-macos-arm64` に変更してください。
 
-## 検証状況
+`otool -L` でリンク先が macOS 標準のフレームワークとライブラリだけであることを確認します。Qt や IME 本体なしで IPC 接続時に launchd から起動し、`かんじ → 漢字` を候補として返せば合格です。ジョブ解除後は接続できないことも確認します。試験で作成したプロファイルは残ります。 [単体ビルドと IPC の検証結果](https://github.com/topazape/mozc-server-macos/actions/runs/48228304604)
 
-[M0 の Actions 実行](https://github.com/topazape/mozc-server-macos/actions/runs/48228304604) で、arm64 の単体ビルド、LaunchAgent での起動、Mach IPC でのかな漢字変換、ジョブ解除を確認済みです。
+## 公開
+
+定期公開は初期状態では無効です。ライセンスとダウンロード後の起動を確認し、署名・公証の方式を決めてから、リポジトリ変数 `MOZC_RELEASE_ENABLED` を `true` にします。
+
+有効にすると日次で upstream を確認し、別の macOS ランナーで配布アーカイブを取得して再試験します。合格した成果物だけを `mozc-<完全 SHA>` タグで公開します。手動公開では `publish` も指定してください。公開済み SHA は定期実行と手動公開でスキップされます。手動ビルドで公開せずに再検証できます。
