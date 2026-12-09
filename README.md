@@ -4,57 +4,58 @@
 
 Apple Silicon Mac（arm64）向けの Mozc 変換サーバーです。単体で起動し、フロントエンドとは Mach IPC で接続します。
 
-## インストールと更新
+## Homebrew でインストール
+
+Formula でインストールし、`brew services` で起動・停止します。既存の OSS Mozc は同じサービス名を使います。既存の Mozc を停止してから登録してください。Cask を使っている場合は「Cask から移行」を参照してください。
+
+アプリはアドホック署名のみです。インストール時と更新時は起動前に隔離属性を手動で解除します。`brew services` はログインユーザーで実行してください。登録後は、フロントエンドが接続するとサーバーが起動します。
 
 ```sh
 brew tap topazape/tap
-brew trust --cask topazape/tap/mozc-server-macos
-brew install --cask topazape/tap/mozc-server-macos
+brew trust --formula topazape/tap/mozc-server-macos
+brew install --formula topazape/tap/mozc-server-macos
+xattr -dr com.apple.quarantine "$(brew --prefix topazape/tap/mozc-server-macos)/MozcConverter.app"
+brew services start topazape/tap/mozc-server-macos
 ```
 
-配布するアプリはアドホック署名のみです。起動前に Cask の案内に従って隔離属性を解除してください。インストール先を変更した場合は実際のパスを指定します。
+### 更新
 
 ```sh
-xattr -dr com.apple.quarantine "/Applications/MozcConverter.app"
-```
-
-Homebrew の Cask は公開済みのリリースに追従します。Mozc Server を停止してから更新し、更新後も起動前に上記の手順で隔離属性を解除してください。
-
-```sh
+brew services stop topazape/tap/mozc-server-macos
 brew update
-brew upgrade --cask topazape/tap/mozc-server-macos
+brew upgrade --formula topazape/tap/mozc-server-macos
+xattr -dr com.apple.quarantine "$(brew --prefix topazape/tap/mozc-server-macos)/MozcConverter.app"
+brew services start topazape/tap/mozc-server-macos
 ```
 
-手動でインストールする場合は、各リリースのアーカイブと `SHA256SUMS` を使ってください。 [GitHub Releases](https://github.com/topazape/mozc-server-macos/releases)
-
-## LaunchAgent で起動・停止
-
-Homebrew はインストール時に、アプリの配置先に合わせた plist を `~/Library/LaunchAgents` に配置します。同じサービス名を使う既存の OSS Mozc がある場合は、登録前に競合を解消してください。
-
-隔離属性を解除したあと、今のログインセッションで使うには次を実行します。サーバーはフロントエンドからの接続時に起動します。
+### アンインストール
 
 ```sh
-launchctl bootstrap "gui/$(id -u)" \
-  "$HOME/Library/LaunchAgents/com.github.topazape.mozc-server-macos.plist"
+brew services stop topazape/tap/mozc-server-macos
+brew uninstall --formula topazape/tap/mozc-server-macos
 ```
 
-停止するには次を実行します。同じセッションで再開するには、上の `bootstrap` を再実行してください。plist が残っていれば次回ログイン時に読み込まれます。
+ユーザー辞書や学習データは残ります。
+
+### Cask から移行
+
+Cask の LaunchAgent が登録済みなら、先に停止します。
 
 ```sh
 launchctl bootout "gui/$(id -u)/org.mozc.inputmethod.Japanese.Converter"
 ```
 
-アンインストール前にジョブを停止してください。Cask を削除すると、Homebrew がアプリと Cask の plist を取り除きます。ユーザーデータは残ります。
+次に Cask を削除します。以前の手順で plist を手動作成した場合は、そのファイルも削除してください。その後、上の Formula の手順でインストールします。
 
 ```sh
 brew uninstall --cask topazape/tap/mozc-server-macos
 ```
 
-旧 Cask でインストール済みの場合は、ジョブを停止し、自分で登録した旧 plist があれば解除・削除してから `brew reinstall --cask topazape/tap/mozc-server-macos` を実行してください。
+### アーカイブからインストール
 
-### アーカイブからインストールした場合
+各リリースにアーカイブと `SHA256SUMS` があります。 [GitHub Releases](https://github.com/topazape/mozc-server-macos/releases)
 
-展開先で、plist がまだないことを確認してから次を実行します。アプリの配置先に合わせて `Program` のパスを変更してください。その後、上の `bootstrap` で登録します。削除時はジョブを停止し、この手順で作成した plist とアプリを取り除きます。
+アプリを配置して隔離属性を解除したあと、配布アーカイブの展開先で以下を実行します。アプリの配置先に合わせて `Program` のパスを指定してください。削除時は `launchctl bootout` でジョブを停止し、この手順で作成した plist とアプリを削除します。
 
 ```sh
 sh -e <<'SH'
@@ -63,6 +64,7 @@ test ! -e "$agent" && test ! -L "$agent" || exit 1
 mkdir -p "$HOME/Library/LaunchAgents"
 cp org.mozc.inputmethod.Japanese.Converter.plist.in "$agent"
 plutil -replace Program -string "/Applications/MozcConverter.app/Contents/MacOS/MozcConverter" "$agent"
+launchctl bootstrap "gui/$(id -u)" "$agent"
 SH
 ```
 

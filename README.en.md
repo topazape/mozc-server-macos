@@ -4,57 +4,58 @@
 
 A standalone Mozc conversion server for Apple Silicon Macs (arm64). Frontends connect to it over Mach IPC.
 
-## Install and upgrade
+## Install with Homebrew
+
+Install the Formula and manage the server with `brew services`. OSS Mozc uses the same service name, so stop any existing Mozc service before registering this one. If you already use the Cask, see “Migrate from the Cask” below.
+
+The app is ad hoc signed. After installing or upgrading, remove the quarantine attribute manually before starting the service. Run `brew services` as your login user. Once registered, the server starts when a frontend connects.
 
 ```sh
 brew tap topazape/tap
-brew trust --cask topazape/tap/mozc-server-macos
-brew install --cask topazape/tap/mozc-server-macos
+brew trust --formula topazape/tap/mozc-server-macos
+brew install --formula topazape/tap/mozc-server-macos
+xattr -dr com.apple.quarantine "$(brew --prefix topazape/tap/mozc-server-macos)/MozcConverter.app"
+brew services start topazape/tap/mozc-server-macos
 ```
 
-The app is ad hoc signed. Before starting the server, follow the Cask instructions to remove the quarantine attribute manually. If you changed the install location, use the actual path.
+### Upgrade
 
 ```sh
-xattr -dr com.apple.quarantine "/Applications/MozcConverter.app"
-```
-
-The Cask tracks published releases. Stop Mozc Server before upgrading, then remove the quarantine attribute again before starting it.
-
-```sh
+brew services stop topazape/tap/mozc-server-macos
 brew update
-brew upgrade --cask topazape/tap/mozc-server-macos
+brew upgrade --formula topazape/tap/mozc-server-macos
+xattr -dr com.apple.quarantine "$(brew --prefix topazape/tap/mozc-server-macos)/MozcConverter.app"
+brew services start topazape/tap/mozc-server-macos
 ```
 
-For manual installation, download the archive and `SHA256SUMS` from the same release. [GitHub Releases](https://github.com/topazape/mozc-server-macos/releases)
-
-## Start and stop with launchd
-
-Homebrew installs a plist in `~/Library/LaunchAgents` with the actual app path. Resolve any conflict with an existing OSS Mozc installation before registering the job, since both use the same service name.
-
-After removing the quarantine attribute, run the following command to use the server in the current login session. The server starts when a frontend connects.
+### Uninstall
 
 ```sh
-launchctl bootstrap "gui/$(id -u)" \
-  "$HOME/Library/LaunchAgents/com.github.topazape.mozc-server-macos.plist"
+brew services stop topazape/tap/mozc-server-macos
+brew uninstall --formula topazape/tap/mozc-server-macos
 ```
 
-To stop the server, unload the job. To resume in the same session, run the `bootstrap` command again. macOS loads the plist at the next login if it is still present.
+Your dictionary and learning data stay on disk.
+
+### Migrate from the Cask
+
+If the Cask's LaunchAgent is registered, stop it first.
 
 ```sh
 launchctl bootout "gui/$(id -u)/org.mozc.inputmethod.Japanese.Converter"
 ```
 
-Stop the job before uninstalling. Homebrew removes the app and the plist installed by the Cask. User data stays in place.
+Then uninstall the Cask. If you created a plist manually with the old instructions, remove that file too. Follow the Formula installation steps above.
 
 ```sh
 brew uninstall --cask topazape/tap/mozc-server-macos
 ```
 
-If you installed an older version of the Cask, stop the job and unload and remove any old plist you registered manually. Then run `brew reinstall --cask topazape/tap/mozc-server-macos`.
-
 ### Install from the archive
 
-From the extracted archive directory, confirm the target plist does not already exist, then run the commands below. Adjust the `Program` path to match the app location. Use the `bootstrap` command above to register it. To uninstall, stop the job and remove the plist you created and the app.
+Each release includes an archive and `SHA256SUMS`. [GitHub Releases](https://github.com/topazape/mozc-server-macos/releases)
+
+After placing the app and removing its quarantine attribute, run the following commands from the extracted archive directory. Adjust `Program` to match the app's location. To uninstall, stop the job with `launchctl bootout` and remove the plist you created and the app.
 
 ```sh
 sh -e <<'SH'
@@ -63,6 +64,7 @@ test ! -e "$agent" && test ! -L "$agent" || exit 1
 mkdir -p "$HOME/Library/LaunchAgents"
 cp org.mozc.inputmethod.Japanese.Converter.plist.in "$agent"
 plutil -replace Program -string "/Applications/MozcConverter.app/Contents/MacOS/MozcConverter" "$agent"
+launchctl bootstrap "gui/$(id -u)" "$agent"
 SH
 ```
 
