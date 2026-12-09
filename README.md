@@ -1,5 +1,7 @@
 # mozc-server-macos
 
+[English](README.en.md)
+
 Apple Silicon Mac（arm64）向けの Mozc 変換サーバーです。単体で起動し、フロントエンドとは Mach IPC で接続します。
 
 ## インストールと更新
