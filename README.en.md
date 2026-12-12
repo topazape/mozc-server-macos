@@ -11,7 +11,7 @@ Install the Formula and manage the server with `brew services`. OSS Mozc uses th
 The app is ad hoc signed. After installing or upgrading, remove the quarantine attribute manually before starting the service. Run `brew services` as your login user. Once registered, the server starts when a frontend connects.
 
 ```sh
-brew install topazape/tap/mozc-server-macos
+brew install dojou-dev/tap/mozc-server-macos
 xattr -dr com.apple.quarantine "$(brew --prefix mozc-server-macos)/MozcConverter.app"
 brew services start mozc-server-macos
 ```
@@ -83,4 +83,4 @@ The test uses the upstream Mach service name and user profile location. On an ar
 
 If you downloaded the Actions artifacts, pass the extracted `mozc-server-macos-arm64` directory instead.
 
-Check the `otool -L` output for links to macOS system frameworks and libraries only. The server should start on demand through launchd without Qt or the Mozc IME frontend, then return `漢字` as a candidate for `かんじ`. The test also checks that IPC fails after the job is unloaded. Any user profile created during the test stays on disk. [Standalone build and IPC test results](https://github.com/topazape/mozc-server-macos/actions/runs/48228304604)
+Check the `otool -L` output for links to macOS system frameworks and libraries only. The server should start on demand through launchd without Qt or the Mozc IME frontend, then return `漢字` as a candidate for `かんじ`. The test also checks that IPC fails after the job is unloaded. Any user profile created during the test stays on disk. [Standalone build and IPC test results](https://github.com/dojou-dev/mozc-server-macos/actions/runs/48228304604)
