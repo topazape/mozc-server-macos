@@ -11,7 +11,7 @@ Formula でインストールし、`brew services` で起動・停止します�
 アプリはアドホック署名のみです。インストール時と更新時は起動前に隔離属性を手動で解除します。`brew services` はログインユーザーで実行してください。登録後は、フロントエンドが接続するとサーバーが起動します。
 
 ```sh
-brew install topazape/tap/mozc-server-macos
+brew install dojou-dev/tap/mozc-server-macos
 xattr -dr com.apple.quarantine "$(brew --prefix mozc-server-macos)/MozcConverter.app"
 brew services start mozc-server-macos
 ```
@@ -83,4 +83,4 @@ Apple Silicon Mac、フル版 Xcode、Bazelisk、Git、ネットワーク接続�
 
 Actions の成果物を使う場合は、引数を展開先の `mozc-server-macos-arm64` に変更してください。
 
-`otool -L` でリンク先が macOS 標準のフレームワークとライブラリだけであることを確認します。Qt や IME 本体なしで IPC 接続時に launchd から起動し、`かんじ → 漢字` を候補として返せば合格です。ジョブ解除後は接続できないことも確認します。試験で作成したプロファイルは残ります。 [単体ビルドと IPC の検証結果](https://github.com/topazape/mozc-server-macos/actions/runs/48228304604)
+`otool -L` でリンク先が macOS 標準のフレームワークとライブラリだけであることを確認します。Qt や IME 本体なしで IPC 接続時に launchd から起動し、`かんじ → 漢字` を候補として返せば合格です。ジョブ解除後は接続できないことも確認します。試験で作成したプロファイルは残ります。 [単体ビルドと IPC の検証結果](https://github.com/dojou-dev/mozc-server-macos/actions/runs/48228304604)
